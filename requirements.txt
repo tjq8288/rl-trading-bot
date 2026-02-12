@@ -1,0 +1,9 @@
+ccxt
+pandas
+numpy
+ta
+cerebras_cloud_sdk
+python-dotenv
+requests
+feedparser
+pytest
