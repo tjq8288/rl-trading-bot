@@ -2,7 +2,6 @@ ccxt
 pandas
 numpy
 ta
-cerebras_cloud_sdk
 python-dotenv
 requests
 feedparser
@@ -11,3 +10,7 @@ python-telegram-bot
 streamlit
 fastapi
 uvicorn
+gymnasium
+stable-baselines3
+shimmy>=1.3.0
+tensorboard

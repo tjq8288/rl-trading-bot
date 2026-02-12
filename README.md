@@ -1,14 +1,15 @@
-# Crypto Trading Bot
+# Crypto RL Trading Bot
 
-A Python-based crypto trading bot for Bybit Futures (USDT Perpetuals).
-It features an LLM-based reasoning engine (using Cerebras API) and a continuous learning journal.
+A Python-based crypto trading bot powered by **Reinforcement Learning (PPO)**.
+It learns optimal trading strategies from historical data using a custom OpenAI Gym environment.
 
-## Features
-- **Data Collection**: Fetches OHLCV data from Bybit and News from RSS feeds.
-- **Analysis**: Calculates technical indicators (RSI, MACD, BB, ATR).
-- **Reasoning**: Uses Llama 3 (via Cerebras) to analyze market context and news.
-- **Trading**: Supports Paper Trading (Testnet) and Live Trading.
-- **Learning**: Logs trades and reflects on outcomes to improve future decisions.
+## Architecture
+- **Environment**: Custom `TradingEnv` (Gymnasium) simulating Bybit Futures execution (Fees, Leverage, Slippage).
+- **Agent**: **PPO (Proximal Policy Optimization)** from `stable-baselines3`.
+- **Observation**: 20+ Technical Indicators (MACD, RSI, Bollinger Bands, ATR, OBV) + Position State.
+- **Reward**: Log Returns of Net Worth (Compounding Growth).
+- **Execution**: Paper/Live Trading via Bybit API.
+- **Monitoring**: Telegram Alerts + Web Dashboard (FastAPI/Streamlit).
 
 ## Setup
 
@@ -22,31 +23,30 @@ It features an LLM-based reasoning engine (using Cerebras API) and a continuous 
    ```bash
    cp .env.example .env
    ```
-   - `BYBIT_API_KEY`, `BYBIT_API_SECRET`: From Bybit (Testnet or Mainnet).
-   - `CEREBRAS_API_KEY`: From Cerebras Cloud.
-   - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`: For notifications (Optional).
+   - `BYBIT_API_KEY`, `BYBIT_API_SECRET`: Required for data fetching and trading.
+   - `TELEGRAM_BOT_TOKEN`: Optional for alerts.
 
-3. Run the Bot & Dashboard:
-   Use the helper script to start the Backend, Frontend, and Bot together:
+3. Train the Model:
+   The bot needs a trained model to run.
+   ```bash
+   # Train on historical data (default 100k steps)
+   python crypto_bot/src/train.py --timesteps 100000
+   ```
+   This will save the model to `final_model.zip`.
+
+4. Run the Bot & Dashboard:
    ```bash
    chmod +x start_all.sh
    ./start_all.sh
    ```
-
-   Or run components individually:
-   ```bash
-   # 1. Start Backend API
-   uvicorn dashboard.backend.main:app --reload
-
-   # 2. Start Frontend Dashboard
-   streamlit run dashboard/frontend/app.py
-
-   # 3. Start Bot
-   python crypto_bot/src/main.py --mode paper
-   ```
-
    - **Dashboard**: http://localhost:8501
-   - **API Docs**: http://localhost:8000/docs
+   - **API**: http://localhost:8000
+
+## Components
+- `crypto_bot/src/train.py`: Training script.
+- `crypto_bot/src/rl_trader.py`: Inference engine using the trained model.
+- `crypto_bot/src/envs/trading_env.py`: RL Environment logic.
+- `crypto_bot/src/feature_engineering.py`: Indicator calculation.
 
 ## Testing
 Run unit tests:

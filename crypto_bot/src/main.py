@@ -6,32 +6,26 @@ from datetime import datetime
 try:
     from .config import Config
     from .data_loader import DataLoader
-    from .analyzer import Analyzer
-    from .brain import Brain
+    from .rl_trader import RLTrader
     from .trader import Trader
     from .journal import Journal
-    from .reviewer import Reviewer
     from .telegram_bot import TelegramBot
 except ImportError:
     # Fallback for running as script
     try:
         from config import Config
         from data_loader import DataLoader
-        from analyzer import Analyzer
-        from brain import Brain
+        from rl_trader import RLTrader
         from trader import Trader
         from journal import Journal
-        from reviewer import Reviewer
         from telegram_bot import TelegramBot
     except ImportError:
         # Fallback for running from root
         from crypto_bot.src.config import Config
         from crypto_bot.src.data_loader import DataLoader
-        from crypto_bot.src.analyzer import Analyzer
-        from crypto_bot.src.brain import Brain
+        from crypto_bot.src.rl_trader import RLTrader
         from crypto_bot.src.trader import Trader
         from crypto_bot.src.journal import Journal
-        from crypto_bot.src.reviewer import Reviewer
         from crypto_bot.src.telegram_bot import TelegramBot
 
 # Configure Logging
@@ -50,15 +44,13 @@ class CryptoBot:
         logging.info(f"Initializing CryptoBot in {mode} mode...")
 
         self.loader = DataLoader()
-        self.analyzer = Analyzer()
-        self.brain = Brain()
+        self.rl_agent = RLTrader()
         self.journal = Journal()
         self.telegram = TelegramBot()
 
         simulation = (mode == 'simulate')
         self.trader = Trader(simulation_mode=simulation)
 
-        self.reviewer = Reviewer(self.brain, self.journal)
         self.news_cache = []
         self.last_news_fetch = 0
 
@@ -80,68 +72,99 @@ class CryptoBot:
                 time.sleep(60)
 
     def run_cycle(self):
-        # 1. Update News (every 4 hours)
+        # 1. Update News (Still good for dashboard)
         if time.time() - self.last_news_fetch > 14400:
             logging.info("Fetching news...")
             self.news_cache = self.loader.fetch_news()
             self.last_news_fetch = time.time()
 
-        # 2. Review Past Trades
-        logging.info("Reviewing past trades...")
-        self.reviewer.review_trades()
-
-        # 3. Get Lessons
-        lessons = self.journal.get_recent_lessons()
-
-        # 4. Analyze and Trade per Symbol
+        # 2. Process Symbols
         active_symbols = Config.SYMBOLS
         for symbol in active_symbols:
-            self.process_symbol(symbol, lessons)
+            self.process_symbol(symbol)
 
-    def process_symbol(self, symbol, lessons):
+    def process_symbol(self, symbol):
         logging.info(f"Processing {symbol}...")
 
-        # Fetch Data
+        # Fetch Data (Need enough for features)
         df = self.loader.fetch_historical_data(symbol, "1h", days=30)
-        if df.empty:
-            logging.warning(f"No data for {symbol}")
+        if len(df) < 200:
+            logging.warning(f"Not enough data for {symbol}")
             return
 
-        # Analyze
-        df = self.analyzer.add_indicators(df)
-        market_summary = self.analyzer.get_market_summary(df)
+        # Get Current Position Status
+        # For simplicity in simulation, we check local state in Trader
+        # For real trading, Trader should query exchange.
+        # Here we assume Trader knows current position for symbol.
+        position = self.trader.positions.get(symbol)
 
-        # Ask Brain
-        logging.info(f"Asking Brain about {symbol}...")
-        decision = self.brain.analyze_market(market_summary, self.news_cache, lessons)
+        # RL Agent Action
+        action = self.rl_agent.get_action(df, position)
 
-        logging.info(f"Brain decision for {symbol}: {decision.get('decision')} (Confidence: {decision.get('confidence')})")
+        # Map Action to Decision
+        # 0=HOLD/CLOSE, 1=LONG, 2=SHORT
+
+        decision = {}
+        current_price = df.iloc[-1]['close']
+
+        if action == 1: # LONG
+            decision = {
+                "decision": "BUY",
+                "entry": "MARKET",
+                "stop_loss": current_price * 0.95, # 5% SL Placeholder (RL should ideally output SL too or use fixed)
+                "take_profit": current_price * 1.10,
+                "confidence": 100,
+                "reasoning": "RL Agent Signal: LONG"
+            }
+        elif action == 2: # SHORT
+            decision = {
+                "decision": "SELL",
+                "entry": "MARKET",
+                "stop_loss": current_price * 1.05,
+                "take_profit": current_price * 0.90,
+                "confidence": 100,
+                "reasoning": "RL Agent Signal: SHORT"
+            }
+        else: # HOLD/CLOSE
+             # If we have a position and action is 0, we might want to close it?
+             # In TrainingEnv, 0 meant close/hold.
+             # Let's interpret 0 as "Exit/Cash".
+             if position:
+                 # Close Position
+                 # How to signal close to Trader?
+                 # Trader.execute_trade expects BUY/SELL.
+                 # We need to implement close logic.
+                 self.trader.close_position(symbol)
+                 logging.info(f"RL Agent Signal: CLOSE {symbol}")
+                 return
+
+             decision = {"decision": "HOLD", "confidence": 0}
+
+        logging.info(f"RL Action for {symbol}: {action} -> {decision.get('decision')}")
 
         # Execute
         order = self.trader.execute_trade(symbol, decision)
 
         if order:
             logging.info(f"Trade executed: {order}")
-            # Notify Telegram
             self.telegram.notify_trade(
                 symbol,
                 decision['decision'],
-                order.get('price') or decision['entry'],
-                decision['stop_loss'],
-                decision['take_profit'],
-                decision.get('reasoning', 'No reasoning provided')
+                order.get('price') or current_price,
+                decision.get('stop_loss'),
+                decision.get('take_profit'),
+                decision.get('reasoning')
             )
 
-            # Log to Journal
             trade_data = {
                 'symbol': symbol,
-                'side': decision['decision'].lower(), # 'buy' or 'sell'
-                'entry_price': order.get('price') or decision['entry'],
-                'stop_loss': decision['stop_loss'],
-                'take_profit': decision['take_profit'],
+                'side': decision['decision'].lower(),
+                'entry_price': order.get('price') or current_price,
+                'stop_loss': decision.get('stop_loss'),
+                'take_profit': decision.get('take_profit'),
                 'entry_time': datetime.now().isoformat(),
-                'market_context': market_summary,
-                'reasoning': decision.get('reasoning', '')
+                'market_context': {}, # Summary removed
+                'reasoning': decision.get('reasoning')
             }
             self.journal.log_trade(trade_data)
 

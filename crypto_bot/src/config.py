@@ -9,13 +9,14 @@ class Config:
     BYBIT_API_SECRET = os.getenv("BYBIT_API_SECRET")
     BYBIT_TESTNET = os.getenv("BYBIT_TESTNET", "True").lower() == "true"
 
-    # LLM Settings
-    CEREBRAS_API_KEY = os.getenv("CEREBRAS_API_KEY")
-    LLM_MODEL = "llama3.1-70b"  # or similar supported model on Cerebras
+    # RL Settings
+    RL_TIMESTEPS = 100000  # Total timesteps for training
+    RL_MODEL_PATH = "best_model"
+    RL_LOG_DIR = "logs"
 
     # Trading Settings
     LEVERAGE = 5
-    SYMBOLS = ["BTC/USDT", "ETH/USDT", "SOL/USDT", "XRP/USDT", "DOGE/USDT"] # Default list, can be expanded
+    SYMBOLS = ["BTC/USDT", "ETH/USDT", "SOL/USDT", "XRP/USDT", "DOGE/USDT", "ADA/USDT", "BNB/USDT", "MATIC/USDT", "DOT/USDT", "AVAX/USDT"] # Expanded list
     TIMEFRAMES = ["15m", "1h", "4h", "1d"]
 
     # Data Paths
@@ -27,7 +28,7 @@ class Config:
     RISK_PER_TRADE = 0.02  # 2% risk per trade
     MAX_OPEN_POSITIONS = 3
 
-    # News Feeds
+    # News Feeds (Still useful for context/dashboard, though not primary for RL yet without complex NLP)
     NEWS_RSS_URLS = [
         "https://cryptopanic.com/news/rss/",
         "https://cointelegraph.com/rss"
@@ -39,8 +40,6 @@ class Config:
 
     @staticmethod
     def validate():
-        if not Config.CEREBRAS_API_KEY:
-            print("Warning: CEREBRAS_API_KEY is missing.")
         if not Config.BYBIT_API_KEY:
             print("Warning: BYBIT_API_KEY is missing.")
         if not Config.TELEGRAM_BOT_TOKEN:

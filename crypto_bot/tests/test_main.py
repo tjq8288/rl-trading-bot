@@ -15,11 +15,8 @@ class TestMainLoop(unittest.TestCase):
         self.patcher_loader = patch('main.DataLoader')
         self.MockLoader = self.patcher_loader.start()
 
-        self.patcher_analyzer = patch('main.Analyzer')
-        self.MockAnalyzer = self.patcher_analyzer.start()
-
-        self.patcher_brain = patch('main.Brain')
-        self.MockBrain = self.patcher_brain.start()
+        self.patcher_rl = patch('main.RLTrader')
+        self.MockRL = self.patcher_rl.start()
 
         self.patcher_trader = patch('main.Trader')
         self.MockTrader = self.patcher_trader.start()
@@ -27,52 +24,65 @@ class TestMainLoop(unittest.TestCase):
         self.patcher_journal = patch('main.Journal')
         self.MockJournal = self.patcher_journal.start()
 
-        self.patcher_reviewer = patch('main.Reviewer')
-        self.MockReviewer = self.patcher_reviewer.start()
+        self.patcher_telegram = patch('main.TelegramBot')
+        self.MockTelegram = self.patcher_telegram.start()
 
         # Initialize bot
         self.bot = CryptoBot(mode='simulate')
 
+        # Setup specific mocks
+        self.bot.loader = self.MockLoader.return_value
+        self.bot.rl_agent = self.MockRL.return_value
+        self.bot.trader = self.MockTrader.return_value
+        self.bot.journal = self.MockJournal.return_value
+        self.bot.telegram = self.MockTelegram.return_value
+
     def tearDown(self):
         self.patcher_loader.stop()
-        self.patcher_analyzer.stop()
-        self.patcher_brain.stop()
+        self.patcher_rl.stop()
         self.patcher_trader.stop()
         self.patcher_journal.stop()
-        self.patcher_reviewer.stop()
+        self.patcher_telegram.stop()
 
     def test_run_cycle(self):
-        print("\nTesting Main Loop Cycle...")
+        print("\nTesting Main Loop Cycle (RL)...")
 
-        # Mock returns
-        self.bot.loader.fetch_news.return_value = [{'title': 'News 1'}]
-        self.bot.loader.fetch_historical_data.return_value = MagicMock(empty=False) # Non-empty DataFrame
+        # Mock Data
+        mock_df = MagicMock()
+        mock_df.__len__.return_value = 300
 
-        self.bot.analyzer.add_indicators.return_value = MagicMock()
-        self.bot.analyzer.get_market_summary.return_value = {'close': 50000}
+        # Mock iloc[-1]['close']
+        row_mock = MagicMock()
+        row_mock.__getitem__.side_effect = lambda k: 50000 if k == 'close' else 0
+        mock_df.iloc.__getitem__.return_value = row_mock
 
-        self.bot.brain.analyze_market.return_value = {
-            'decision': 'BUY',
-            'entry': 50000,
-            'stop_loss': 49000,
-            'take_profit': 52000,
-            'confidence': 80
-        }
+        self.bot.loader.fetch_historical_data.return_value = mock_df
 
+        # Mock RL Action (1 = LONG)
+        self.bot.rl_agent.get_action.return_value = 1
+
+        # Mock Trader
+        self.bot.trader.positions = {}
         self.bot.trader.execute_trade.return_value = {'id': '123', 'price': 50000}
 
         # Run one cycle
         self.bot.run_cycle()
 
         # Verify calls
-        self.bot.loader.fetch_news.assert_called()
-        self.bot.reviewer.review_trades.assert_called()
         self.bot.loader.fetch_historical_data.assert_called()
-        self.bot.brain.analyze_market.assert_called()
+        self.bot.rl_agent.get_action.assert_called()
         self.bot.trader.execute_trade.assert_called()
+
+        # Check execution details
+        # execute_trade(symbol, decision)
+        args, kwargs = self.bot.trader.execute_trade.call_args
+        self.assertEqual(args[1]['decision'], 'BUY')
+        self.assertEqual(args[1]['confidence'], 100)
+
+        self.bot.telegram.notify_trade.assert_called()
         self.bot.journal.log_trade.assert_called()
 
-        print("Main loop cycle executed successfully.")
+        print("Main loop cycle (RL) executed successfully.")
 
 if __name__ == '__main__':
     unittest.main()

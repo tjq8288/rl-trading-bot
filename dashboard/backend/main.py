@@ -92,6 +92,21 @@ def get_logs(lines: int = 20):
     except Exception as e:
         return {"logs": [f"Error reading logs: {e}"]}
 
+@app.get("/rl_status")
+def get_rl_status():
+    """
+    Checks if model exists and returns training info if available.
+    """
+    model_path = Config.RL_MODEL_PATH + ".zip"
+    exists = os.path.exists(model_path)
+
+    # Ideally we would parse tensorboard logs here for reward graph
+    # For now just return model status
+    return {
+        "model_exists": exists,
+        "model_path": model_path
+    }
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)

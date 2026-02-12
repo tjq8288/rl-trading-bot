@@ -55,7 +55,12 @@ col4.metric("Total Profit", f"${stats.get('total_profit', 0)}")
 if not stats_data:
     st.warning("Backend API not reachable. Displaying cached data if available.")
 
-# 2. Charts & Tables
+# 2. RL Status
+rl_status = fetch_data("rl_status")
+if rl_status:
+    st.info(f"🧠 RL Model: {'✅ Loaded' if rl_status['model_exists'] else '❌ Not Found (Need Training)'}")
+
+# 3. Charts & Tables
 col_main, col_logs = st.columns([2, 1])
 
 with col_main:

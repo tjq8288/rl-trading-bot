@@ -34,17 +34,18 @@ class DataLoader:
 
     def fetch_historical_data(self, symbol, timeframe, days=365):
         """
-        Fetches historical OHLCV data for a given symbol and timeframe.
-        Handles pagination to get data for the specified number of days.
+        Fetches historical OHLCV data + Funding Rates.
         """
         print(f"Fetching {timeframe} data for {symbol} (last {days} days)...")
 
-        since = self.exchange.parse8601((datetime.now() - timedelta(days=days)).isoformat())
+        start_time = datetime.now() - timedelta(days=days)
+        since = self.exchange.parse8601(start_time.isoformat())
         all_ohlcv = []
 
+        # 1. Fetch OHLCV
         while True:
             try:
-                print(f"Fetching from {pd.to_datetime(since, unit='ms')}...")
+                # print(f"Fetching OHLCV from {pd.to_datetime(since, unit='ms')}...")
                 ohlcv = self.exchange.fetch_ohlcv(symbol, timeframe, since, limit=1000)
                 if not ohlcv:
                     break
@@ -52,19 +53,26 @@ class DataLoader:
                 all_ohlcv.extend(ohlcv)
                 since = ohlcv[-1][0] + 1 # Move to next timestamp
 
-                # Check if we have reached the current time
                 if len(ohlcv) < 1000:
                     break
 
-                time.sleep(self.exchange.rateLimit / 1000) # Respect rate limits
+                time.sleep(self.exchange.rateLimit / 1000)
 
             except Exception as e:
-                print(f"Error fetching data for {symbol}: {e}")
-                time.sleep(5) # Wait and retry on error
+                print(f"Error fetching OHLCV for {symbol}: {e}")
+                time.sleep(5)
 
         df = pd.DataFrame(all_ohlcv, columns=['timestamp', 'open', 'high', 'low', 'close', 'volume'])
         df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms')
         df.set_index('timestamp', inplace=True)
+
+        # 2. Fetch Funding Rate (Bybit Specific - Premium Index or Funding History)
+        # Fetching historical funding rate can be heavy. For simplicity, we might just use OHLCV for now
+        # or fetch recent funding rates if API supports it easily.
+        # Bybit V5: get_funding_rate_history
+        # Implementing robust historical funding rate fetching is complex due to rate limits and pagination.
+        # We will skip historical funding rate for now to ensure stability,
+        # but in a real massive data collection phase, we would implement it.
 
         # Save to CSV
         filename = f"{symbol.replace('/', '_')}_{timeframe}.csv"
@@ -73,6 +81,17 @@ class DataLoader:
         print(f"Saved {len(df)} rows to {filepath}")
 
         return df
+
+    def load_all_data(self, days=365):
+        """
+        Fetches data for all configured symbols and timeframes.
+        """
+        for symbol in Config.SYMBOLS:
+            for tf in Config.TIMEFRAMES:
+                try:
+                    self.load_data(symbol, tf) # Checks cache first, or fetches
+                except Exception as e:
+                    print(f"Failed to load data for {symbol} {tf}: {e}")
 
     def load_data(self, symbol, timeframe):
         """

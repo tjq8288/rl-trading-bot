@@ -9,7 +9,6 @@ from unittest.mock import MagicMock
 sys.path.append(os.path.join(os.path.dirname(__file__), '../src'))
 
 from journal import Journal
-from reviewer import Reviewer
 from config import Config
 
 class TestJournal(unittest.TestCase):
@@ -62,39 +61,6 @@ class TestJournal(unittest.TestCase):
         self.assertEqual(row[0], 1000)
         self.assertEqual(row[1], 51000)
         print("Updated trade exit successfully.")
-
-    def test_reviewer(self):
-        print("\nTesting Reviewer Logic...")
-        # Add a closed trade without reflection
-        trade_data = {
-            'symbol': 'ETH/USDT',
-            'side': 'sell',
-            'entry_price': 3000,
-            'stop_loss': 3100,
-            'take_profit': 2800,
-            'entry_time': '2024-01-02 10:00:00',
-            'market_context': {'rsi': 70},
-            'reasoning': 'Overbought'
-        }
-        trade_id = self.journal.log_trade(trade_data)
-        self.journal.update_trade_exit(trade_id, {'exit_price': 2900, 'exit_time': '2024-01-02 11:00:00', 'profit': 100})
-
-        # Mock Brain
-        mock_brain = MagicMock()
-        mock_brain.reflect_on_trade.return_value = "Good short entry on resistance."
-
-        reviewer = Reviewer(mock_brain, self.journal)
-        reviewer.review_trades()
-
-        # Verify reflection stored
-        conn = sqlite3.connect(Config.DB_PATH)
-        cursor = conn.cursor()
-        cursor.execute("SELECT reflection FROM trades WHERE id=?", (trade_id,))
-        row = cursor.fetchone()
-        conn.close()
-
-        self.assertEqual(row[0], "Good short entry on resistance.")
-        print("Reviewer successfully updated reflection.")
 
 if __name__ == '__main__':
     unittest.main()
