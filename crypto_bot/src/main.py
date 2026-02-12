@@ -11,6 +11,7 @@ try:
     from .trader import Trader
     from .journal import Journal
     from .reviewer import Reviewer
+    from .telegram_bot import TelegramBot
 except ImportError:
     # Fallback for running as script
     try:
@@ -21,6 +22,7 @@ except ImportError:
         from trader import Trader
         from journal import Journal
         from reviewer import Reviewer
+        from telegram_bot import TelegramBot
     except ImportError:
         # Fallback for running from root
         from crypto_bot.src.config import Config
@@ -30,6 +32,7 @@ except ImportError:
         from crypto_bot.src.trader import Trader
         from crypto_bot.src.journal import Journal
         from crypto_bot.src.reviewer import Reviewer
+        from crypto_bot.src.telegram_bot import TelegramBot
 
 # Configure Logging
 logging.basicConfig(
@@ -50,6 +53,7 @@ class CryptoBot:
         self.analyzer = Analyzer()
         self.brain = Brain()
         self.journal = Journal()
+        self.telegram = TelegramBot()
 
         simulation = (mode == 'simulate')
         self.trader = Trader(simulation_mode=simulation)
@@ -60,6 +64,7 @@ class CryptoBot:
 
     def run(self):
         logging.info("Bot started.")
+        self.telegram.notify_status(f"🚀 Bot Started (Mode: {self.mode})")
         while True:
             try:
                 self.run_cycle()
@@ -67,9 +72,11 @@ class CryptoBot:
                 time.sleep(900) # 15 minutes
             except KeyboardInterrupt:
                 logging.info("Bot stopped by user.")
+                self.telegram.notify_status("🛑 Bot Stopped by User")
                 break
             except Exception as e:
                 logging.error(f"Error in main loop: {e}")
+                self.telegram.notify_error("Main Loop", e)
                 time.sleep(60)
 
     def run_cycle(self):
@@ -115,6 +122,16 @@ class CryptoBot:
 
         if order:
             logging.info(f"Trade executed: {order}")
+            # Notify Telegram
+            self.telegram.notify_trade(
+                symbol,
+                decision['decision'],
+                order.get('price') or decision['entry'],
+                decision['stop_loss'],
+                decision['take_profit'],
+                decision.get('reasoning', 'No reasoning provided')
+            )
+
             # Log to Journal
             trade_data = {
                 'symbol': symbol,

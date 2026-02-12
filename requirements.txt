@@ -7,3 +7,7 @@ python-dotenv
 requests
 feedparser
 pytest
+python-telegram-bot
+streamlit
+fastapi
+uvicorn

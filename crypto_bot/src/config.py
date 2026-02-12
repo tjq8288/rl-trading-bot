@@ -33,9 +33,15 @@ class Config:
         "https://cointelegraph.com/rss"
     ]
 
+    # Telegram Settings
+    TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
+    TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
+
     @staticmethod
     def validate():
         if not Config.CEREBRAS_API_KEY:
             print("Warning: CEREBRAS_API_KEY is missing.")
         if not Config.BYBIT_API_KEY:
             print("Warning: BYBIT_API_KEY is missing.")
+        if not Config.TELEGRAM_BOT_TOKEN:
+            print("Warning: TELEGRAM_BOT_TOKEN is missing.")

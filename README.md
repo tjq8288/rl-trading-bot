@@ -24,18 +24,29 @@ It features an LLM-based reasoning engine (using Cerebras API) and a continuous 
    ```
    - `BYBIT_API_KEY`, `BYBIT_API_SECRET`: From Bybit (Testnet or Mainnet).
    - `CEREBRAS_API_KEY`: From Cerebras Cloud.
+   - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`: For notifications (Optional).
 
-3. Run the Bot:
+3. Run the Bot & Dashboard:
+   Use the helper script to start the Backend, Frontend, and Bot together:
    ```bash
-   # Paper Trading (Testnet)
-   python crypto_bot/src/main.py --mode paper
-
-   # Live Trading (BE CAREFUL)
-   python crypto_bot/src/main.py --mode live
-
-   # Simulation Mode (No API calls, just logic test)
-   python crypto_bot/src/main.py --mode simulate
+   chmod +x start_all.sh
+   ./start_all.sh
    ```
+
+   Or run components individually:
+   ```bash
+   # 1. Start Backend API
+   uvicorn dashboard.backend.main:app --reload
+
+   # 2. Start Frontend Dashboard
+   streamlit run dashboard/frontend/app.py
+
+   # 3. Start Bot
+   python crypto_bot/src/main.py --mode paper
+   ```
+
+   - **Dashboard**: http://localhost:8501
+   - **API Docs**: http://localhost:8000/docs
 
 ## Testing
 Run unit tests:
