@@ -1,12 +1,15 @@
 # Crypto RL Trading Bot
 
 A Python-based crypto trading bot powered by **Reinforcement Learning (PPO)**.
-It learns optimal trading strategies from historical data using a custom OpenAI Gym environment.
+It learns optimal trading strategies from historical market data using a custom OpenAI Gym environment.
 
 ## Architecture
 - **Environment**: Custom `TradingEnv` (Gymnasium) simulating Bybit Futures execution (Fees, Leverage, Slippage).
 - **Agent**: **PPO (Proximal Policy Optimization)** from `stable-baselines3`.
-- **Observation**: 20+ Technical Indicators (MACD, RSI, Bollinger Bands, ATR, OBV) + Position State.
+- **Features**:
+    - **Technical Indicators**: MACD, RSI, Bollinger Bands, ATR, OBV, CMF.
+    - **Market Data**: Funding Rates (MA, Delta), Open Interest (Change, OI/Vol Ratio).
+    - **Position State**: Current side and unrealized PnL.
 - **Reward**: Log Returns of Net Worth (Compounding Growth).
 - **Execution**: Paper/Live Trading via Bybit API.
 - **Monitoring**: Telegram Alerts + Web Dashboard (FastAPI/Streamlit).
@@ -43,10 +46,11 @@ It learns optimal trading strategies from historical data using a custom OpenAI 
    - **API**: http://localhost:8000
 
 ## Components
-- `crypto_bot/src/train.py`: Training script.
+- `crypto_bot/src/train.py`: Training script using Stable Baselines3.
 - `crypto_bot/src/rl_trader.py`: Inference engine using the trained model.
-- `crypto_bot/src/envs/trading_env.py`: RL Environment logic.
-- `crypto_bot/src/feature_engineering.py`: Indicator calculation.
+- `crypto_bot/src/envs/trading_env.py`: Custom RL Environment logic.
+- `crypto_bot/src/feature_engineering.py`: Indicator calculation including Funding/OI.
+- `crypto_bot/src/data_loader.py`: Fetches OHLCV + Market Data from Bybit.
 
 ## Testing
 Run unit tests:

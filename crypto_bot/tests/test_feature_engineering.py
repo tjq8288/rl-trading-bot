@@ -19,7 +19,9 @@ class TestFeatureEngineer(unittest.TestCase):
             'high': np.random.rand(300) * 110,
             'low': np.random.rand(300) * 90,
             'close': np.random.rand(300) * 100,
-            'volume': np.random.rand(300) * 1000
+            'volume': np.random.rand(300) * 1000,
+            'fundingRate': np.random.rand(300) * 0.0001,
+            'openInterest': np.random.rand(300) * 1000000
         }, index=dates)
 
     def test_add_technical_indicators(self):
@@ -31,7 +33,8 @@ class TestFeatureEngineer(unittest.TestCase):
             'ema_12', 'ema_26', 'ema_50', 'ema_200',
             'adx', 'rsi', 'stoch_k', 'stoch_d',
             'bb_high', 'bb_low', 'bb_width', 'bb_pband',
-            'atr', 'obv', 'cmf', 'log_ret', 'dist_ema_50'
+            'atr', 'obv', 'cmf', 'log_ret', 'dist_ema_50',
+            'funding_rate_ma', 'oi_pct_change', 'oi_vol_ratio'
         ]
 
         for col in expected_cols:
